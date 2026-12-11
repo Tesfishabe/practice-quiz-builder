@@ -42,6 +42,15 @@ def load_user():
                WHERE s.token_hash = %s AND s.expires_at > now()""", (_hash(token),))
 
 
+@app.after_request
+def no_store(resp):
+    """Tell browsers not to keep copies of pages, so Back after logout reloads from the
+    server (and lands on sign-in) instead of showing a cached quiz."""
+    if not request.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
