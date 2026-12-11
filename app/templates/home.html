@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>New practice quiz</h1>
+  <p class="muted">Paste your lecture notes or a section of the textbook. The model writes questions with an
+    answer and a supporting passage quoted from your text, so you can check each one.</p>
+  <form method="post" action="{{ url_for('generate') }}" id="gen">
+    <label>Quiz title <input name="title" placeholder="e.g. CSC442 Week 9: Transactions" maxlength="200"></label>
+    <label>Lesson text <small>(up to {{ max_chars }} characters)</small>
+      <textarea name="lesson" rows="12" maxlength="{{ max_chars }}" required></textarea></label>
+    <label class="inline">Number of questions
+      <select name="num_questions">{% for i in range(3, 9) %}<option {% if i == 5 %}selected{% endif %}>{{ i }}</option>{% endfor %}</select></label>
+    <button id="genbtn">Generate &amp; save quiz</button>
+    <span class="muted" id="wait" hidden>Generating on the cloud model… this can take a minute on a CPU-only server.</span>
+  </form>
+</section>
+
+<section class="card">
+  <h2>My saved quizzes</h2>
+  {% if quizzes %}
+  <table>
+    <tr><th>Title</th><th>Created</th><th>Model</th><th>Generation time</th></tr>
+    {% for q in quizzes %}
+    <tr><td><a href="{{ url_for('quiz', quiz_id=q.id) }}">{{ q.title }}</a></td>
+        <td>{{ q.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</td><td>{{ q.model }}</td>
+        <td>{{ '%.1f' % (q.elapsed_ms / 1000) }} s</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No quizzes yet.</p>{% endif %}
+</section>
+<script>
+  document.getElementById('gen').addEventListener('submit', () => {
+    document.getElementById('genbtn').disabled = true;
+    document.getElementById('wait').hidden = false;
+  });
+</script>
+{% endblock %}

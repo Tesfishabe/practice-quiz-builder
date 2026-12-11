@@ -1,0 +1,36 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d2433; background: #f3f5f9; }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+         padding: 12px 24px; background: #1f3a5f; color: #fff; }
+header a { color: #fff; text-decoration: none; }
+.brand { font-weight: 700; font-size: 18px; }
+nav { display: flex; align-items: center; gap: 16px; }
+nav form { margin: 0; }
+.who { opacity: .8; font-size: 13px; }
+main { max-width: 920px; margin: 24px auto; padding: 0 16px; }
+.card { background: #fff; border: 1px solid #dde3ec; border-radius: 10px; padding: 20px 24px; margin-bottom: 20px; }
+.narrow { max-width: 420px; margin: 48px auto; }
+h1 { font-size: 22px; margin-top: 0; } h2 { font-size: 18px; margin-top: 0; }
+label { display: block; margin: 12px 0; font-weight: 600; }
+label.inline { display: inline-block; margin-right: 12px; }
+input, textarea, select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit;
+                          border: 1px solid #c4ccd8; border-radius: 6px; font-weight: 400; }
+label.inline select { display: inline-block; width: auto; }
+textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; }
+button { background: #2563c9; color: #fff; border: 0; border-radius: 6px; padding: 9px 16px; font: inherit; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+button.danger { background: #b42318; margin-top: 8px; }
+button.link { background: none; padding: 0; text-decoration: underline; }
+.row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.row label { flex: 1; min-width: 180px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e6eaf0; vertical-align: top; }
+td form { margin: 0; }
+.muted { color: #5b6577; font-weight: 400; }
+.flash { background: #e8f1ff; border: 1px solid #b6cff5; padding: 10px 14px; border-radius: 6px; }
+.error { background: #fdecec; border: 1px solid #f3b8b8; padding: 10px 14px; border-radius: 6px; }
+.check { padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 14px; }
+.check.good { background: #e9f7ef; border: 1px solid #a8dcbc; }
+.check.warn { background: #fff6e5; border: 1px solid #f0d199; }
+.check ul { margin: 6px 0 0; padding-left: 18px; }
+pre { white-space: pre-wrap; font-size: 13px; }

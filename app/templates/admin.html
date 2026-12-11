@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Manage users · Practice Quiz Builder{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Create a regular user</h1>
+  <form method="post" action="{{ url_for('admin_create_user') }}" class="row">
+    <label>Username <input name="username" required pattern="[A-Za-z0-9_.\-]{3,40}"></label>
+    <label>Password <input name="password" type="password" required minlength="8"></label>
+    <button>Create user</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Accounts</h2>
+  <table>
+    <tr><th>ID</th><th>Username</th><th>Role</th><th>Saved quizzes</th><th>Created</th><th></th></tr>
+    {% for u in users %}
+    <tr><td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.role }}</td><td>{{ u.quizzes }}</td>
+      <td>{{ u.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{% if u.role == 'user' %}
+        <form method="post" action="{{ url_for('admin_delete_user', user_id=u.id) }}"
+              onsubmit="return confirm('Delete {{ u.username }} and all their quizzes?')">
+          <button class="danger">Delete</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

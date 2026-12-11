@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Practice Quiz Builder{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('home') }}">Practice Quiz Builder</a>
+  {% if g.user %}
+  <nav>
+    <a href="{{ url_for('home') }}">My quizzes</a>
+    {% if g.user.role == 'admin' %}<a href="{{ url_for('admin_users') }}">Manage users</a>{% endif %}
+    <span class="who">{{ g.user.username }} ({{ g.user.role }})</span>
+    <form method="post" action="{{ url_for('logout') }}"><button class="link">Log out</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% for msg in get_flashed_messages() %}<p class="flash">{{ msg }}</p>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
