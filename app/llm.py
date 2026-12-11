@@ -77,7 +77,10 @@ def generate_quiz(lesson: str, n: int, user_id: int) -> dict:
 
 
 def _norm(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip().strip('"“”').strip().lower()
+    """Lowercase, drop punctuation and collapse spaces, so a quote that ends in '.' still
+    matches a lesson sentence that continues with ', while ...'."""
+    s = re.sub(r"[^\w\s]", " ", s.lower())
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def check_passages(quiz_text: str, lesson: str) -> list[dict]:
