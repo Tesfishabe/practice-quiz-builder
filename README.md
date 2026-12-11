@@ -175,46 +175,118 @@ Also check **EC2 → Elastic IPs** (none are used by this project) and the **Bil
 
 ## 4. Deployment check results
 
-> Filled in from `scripts/verify.sh` on the deployed instance. The raw report is in [`results/`](results/).
+Tested on **11 December 2026** on the deployed system:
+- EC2 **m7i-flex.large** in us-east-1 (2 vCPU, 7.6 GiB RAM), Ubuntu 24.04
+- vLLM **0.35.0** (CPU image)
+- Public IP `54.198.2.127` at the time of testing
 
-| Check | Expected | Result |
+### Automated checks: 21 passed, 0 failed
+
+`bash scripts/verify.sh` ran on the EC2 host against the live app. It used a separate cookie jar for each "browser session" and a fresh test user. The full report is in [`results/verify-20261211-074210.md`](results/verify-20261211-074210.md).
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Admin login | 302 | 302 | PASS |
+| Admin creates regular user | 302 | 302 | PASS |
+| Regular user login (separate session) | 302 | 302 | PASS |
+| Regular user generates + saves quiz | 302 → `/quizzes/2` | 302 | PASS |
+| Saved quiz is readable by its owner | 200 | 200 | PASS |
+| Admin (not the owner) cannot read that quiz | 404 | 404 | PASS |
+| Regular user logout | 302 | 302 | PASS |
+| Generate after logout (no session) | 401 | 401 | PASS |
+| Generate replaying the logged-out session token | 401 | 401 | PASS |
+| App restarted (`docker compose restart web`) and healthy | 200 | 200 | PASS |
+| Regular user logs in again after restart | 302 | 302 | PASS |
+| Saved quiz retrieved after restart | 200 | 200 | PASS |
+| Regular user `POST /admin/users` (create account) | 403 | 403 | PASS |
+| User count unchanged (2 before, 2 after) | 2 | 2 | PASS |
+| Regular user `POST /admin/users/3/delete` | 403 | 403 | PASS |
+| Admin deletes regular user (id 3) | 302 | 302 | PASS |
+| Deleted user's existing session requests saved quiz | 302 to login | 302 | PASS |
+| Deleted user's existing session tries to generate | 401 | 401 | PASS |
+| Fresh login with deleted credentials | 401 | 401 | PASS |
+| vLLM has no published host port | none | none | PASS |
+| PostgreSQL has no published host port | none | none | PASS |
+
+**From outside AWS (my laptop, over the internet):**
+
+| Port | What it is | Result |
 |---|---|---|
-| Admin signs in and creates a regular user | 302 | *TODO* |
-| Regular user signs in (separate session) | 302 | *TODO* |
-| Regular user generates and saves a quiz | 302 → `/quizzes/<id>` | *TODO* |
-| Owner can read the quiz; admin (not owner) gets 404 | 200 / 404 | *TODO* |
-| Generate after logout; replaying the old token | 401 / 401 | *TODO* |
-| `docker compose restart web`, log in again, quiz retrieved | 200 | *TODO* |
-| Regular user `POST /admin/users`; user count unchanged | 403; same count | *TODO* |
-| Admin deletes the user | 302 | *TODO* |
-| Deleted user's existing session reads quiz / generates | 302 to login / 401 | *TODO* |
-| Fresh login with deleted credentials | 401 | *TODO* |
-| vLLM and PostgreSQL ports from the internet | timeout | *TODO* |
+| 80 | website | OPEN |
+| 8000 | vLLM | no response (`curl http://54.198.2.127:8000/v1/models` timed out, exit 28) |
+| 5432 | PostgreSQL | no response |
 
-The same flow was first tested locally with a real PostgreSQL and a stub model server (28/28 checks passed) before deploying.
+So only the web app can be reached publicly.
 
-### Operational measurement
+**Admin setup command:**
+- `docker compose exec web python manage.py create-admin` first rejected a short password.
+- It then created admin `tesfish`.
+- Run a second time, it printed `An admin account already exists ('tesfish'). Nothing was changed.`
 
-**What was measured:** the elapsed time in the web container from sending `POST http://vllm:8000/v1/chat/completions` to receiving the full, non-streamed response. The request was 5 questions on the 1,700-character sample lesson, with `max_tokens` = 610 and the model `Qwen/Qwen2.5-0.5B-Instruct` on 2 vCPUs. The app logs it as `elapsed_ms`, and the page shows it next to each quiz.
+**Manual browser run:** the same workflow was also done by hand in two browser windows, a normal one for the admin and an incognito one for the regular user. Highlights:
+- The regular user opening `/admin/users` got a **403** page.
+- After the admin deleted the user, the open incognito window was sent to sign-in, and logging in again gave "Wrong username or password."
+
+Before deploying, the same flow was tested locally with a real PostgreSQL and a stub model server (28/28 checks passed).
+
+### Operational measurement: one traced request
+
+**What was measured:** the time inside the web container from sending `POST http://vllm:8000/v1/chat/completions` to receiving the full response. Responses are not streamed, so this includes generating every token. The request was 5 questions on the 1,683-character sample lesson, which is 410 prompt tokens. This is the `llm_call` line the app logged for the quiz created during `verify.sh`:
 
 ```
-<paste one llm_call log line here>
+web-1 | 2026-12-11 07:43:30,205 INFO quizbuilder.llm llm_call {"user_id": 3, "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "endpoint": "http://vllm:8000/v1/chat/completions", "questions_requested": 5, "lesson_chars": 1683,
+  "elapsed_ms": 79799, "prompt_tokens": 410, "completion_tokens": 447, "tokens_per_second": 5.6}
 ```
+
+**Observation:** one quiz took **79.8 s** to write 447 tokens, about **5.6 output tokens per second** on 2 CPU cores. Other single requests during testing took:
+
+| Request | Time | Tokens |
+|---|---|---|
+| 3 questions | 36.7 s | 206 |
+| First browser quiz | 46.2 s | 266 |
+
+That's a steady rate of about 5.6 tokens/s, so the wait grows with the length of the answer.
+
+### Throughput under concurrent load (`bench.py`)
+
+Each level sends N identical 3-question requests at the same moment, from the web container to vLLM:
 
 | Concurrent requests | Mean latency (s) | Max latency (s) | Wall time (s) | Output tokens | Tokens/s |
 |---|---|---|---|---|---|
-| *TODO from bench.py* | | | | | |
+| 1 | 41.6 | 41.6 | 41.6 | 239 | 5.7 |
+| 4 | 37.4 | 47.9 | 47.9 | 802 | 16.7 |
+| 8 | 36.3 | 62.0 | 62.0 | 1532 | 24.7 |
+
+Memory use measured right after the test (`docker stats`):
+
+| Container | Memory |
+|---|---|
+| vllm | 5.9 GiB |
+| web | 77 MiB |
+| db | 34 MiB |
+| **Instance total** | **7.6 GiB** |
 
 ### Design decision: what limits throughput first?
-*TODO: complete with the bench numbers.* Expected: the **vLLM server on 2 CPU cores** is the bottleneck. One quiz takes tens of seconds of pure model compute, while the Flask handler and PostgreSQL insert take milliseconds. If twenty times as many requests arrived at once:
-- vLLM would batch them, so total tokens per second rises somewhat.
-- Each student's wait would grow roughly in line with the queue length.
-- Gunicorn (2 workers × 4 threads = 8 requests at a time) would start queuing the rest.
 
-The database wouldn't be close to its limit. Use the bench table to support or correct this. The fixes, in order:
-1. A larger or GPU instance for vLLM, as a separate private host.
-2. Streaming the response, so users see progress.
-3. A job queue, so a request doesn't hold a web thread while it waits.
+**The vLLM server on 2 CPU cores is the bottleneck.** The web app and the database are nowhere near their limits. The evidence:
+
+- **Model compute dominates every request.** A request spends about 40–80 s inside vLLM. The Flask handler, session lookup and PostgreSQL insert take milliseconds, and those containers use only 77 MiB and 34 MiB of memory.
+- **vLLM's batching helps, but less and less.**
+  - Going from 1 to 8 simultaneous requests raised total throughput from 5.7 to **24.7 tokens/s**, about 4.3×.
+  - The slowest of the 8 requests waited **62 s instead of 42 s**.
+  - Doubling from 4 to 8 requests added only 1.5× throughput, so the 2 cores are close to saturated.
+- **What 20× the requests would do.** Twenty times the single-user load is about 20 students pressing *Generate* at once.
+  1. The first thing to hit a limit is the app's own concurrency: Gunicorn runs 2 workers × 4 threads, so it serves **8 requests at a time**. The other 12 wait in the socket queue.
+  2. The real ceiling is behind that: vLLM's CPU throughput is likely to level off at roughly 25–30 tokens/s. Each quiz needs about 450 tokens, so a batch of 20 would take on the order of 5–6 minutes. Many students would wait minutes, and some could hit the 300 s request timeout.
+  3. Memory is the next limit. vLLM already holds 5.9 of the 7.6 GiB for the weights and its 2 GiB KV cache, so there is no room for a larger model or a bigger batch.
+
+This is why the design keeps vLLM **behind the app on a private network**. The model can then move to its own larger or GPU instance without changing anything users see. The order I would scale in:
+1. Move vLLM to a GPU instance as a separate private host. The app only needs a new `VLLM_BASE_URL`.
+2. Stream tokens, so students see progress instead of a minute-long blank wait.
+3. Put generation on a job queue, so waiting requests don't tie up web threads.
+
+The database would stay a small, cheap component throughout. Each quiz is one row of a few KB.
 
 ---
 
