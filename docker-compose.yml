@@ -1,0 +1,67 @@
+# Three containers on one EC2 instance.
+# Only "web" publishes a port (80). "db" and "vllm" sit on the internal "backend"
+# network with NO published ports, so they cannot be reached from the internet,
+# and the EC2 security group only opens 80 (and 22 from your own IP).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: quizbuilder
+      POSTGRES_USER: quizbuilder
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data        # persistent: survives restarts and "down"
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quizbuilder -d quizbuilder"]
+      interval: 5s
+      retries: 10
+
+  vllm:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai-cpu:latest-x86_64}
+    restart: unless-stopped
+    entrypoint: ["vllm", "serve"]
+    command:
+      - ${MODEL_NAME:-Qwen/Qwen2.5-0.5B-Instruct}
+      - --host=0.0.0.0
+      - --port=8000
+      - --api-key=${VLLM_API_KEY:?set VLLM_API_KEY in .env}
+      - --dtype=bfloat16
+      - --max-model-len=4096
+    environment:
+      VLLM_CPU_KVCACHE_SPACE: "2"              # GiB of RAM for the KV cache (8 GiB instance)
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - hfcache:/root/.cache/huggingface      # model weights downloaded once
+    shm_size: "2g"
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+
+  web:
+    build: ./app
+    restart: unless-stopped
+    ports:
+      - "80:8000"                             # the ONLY public endpoint
+    environment:
+      DATABASE_URL: postgresql://quizbuilder:${POSTGRES_PASSWORD}@db:5432/quizbuilder
+      VLLM_BASE_URL: http://vllm:8000/v1
+      VLLM_API_KEY: ${VLLM_API_KEY}
+      MODEL_NAME: ${MODEL_NAME:-Qwen/Qwen2.5-0.5B-Instruct}
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY:?set FLASK_SECRET_KEY in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend]
+
+networks:
+  backend:
+
+volumes:
+  pgdata:
+  hfcache:
