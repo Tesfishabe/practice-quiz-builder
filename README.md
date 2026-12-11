@@ -108,7 +108,7 @@ The vLLM port (8000) and PostgreSQL port (5432) are not published on the host, a
 ### 3.2 Set up the host
 ```bash
 ssh -i quizbuilder-key.pem ubuntu@<PUBLIC_IP>
-git clone https://github.com/<your-github-user>/<repo-name>.git quizbuilder
+git clone https://github.com/Tesfishabe/practice-quiz-builder.git quizbuilder
 cd quizbuilder
 bash scripts/ec2-setup.sh       # installs Docker, adds swap, creates .env with random secrets
 exit                            # log out so the docker group applies
