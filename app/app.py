@@ -48,7 +48,9 @@ def login_required(view):
         if g.user is None:
             if request.method == "GET":
                 return redirect(url_for("login", next=request.path))
-            return "Authentication required.", 401
+            return render_template("error.html", code=401, signin=True,
+                                   message="Authentication required. Your session has ended "
+                                           "or you are not signed in, so the request was rejected."), 401
         return view(*args, **kwargs)
     return wrapper
 
