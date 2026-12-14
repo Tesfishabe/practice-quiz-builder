@@ -15,7 +15,7 @@ MODEL = os.environ.get("MODEL_NAME", "Qwen/Qwen2.5-0.5B-Instruct")
 TIMEOUT = int(os.environ.get("VLLM_TIMEOUT_SECONDS", "300"))
 
 SYSTEM_PROMPT = (
-    "You are a teaching assistant who writes practice quizzes for computer science students. "
+    "You are a teaching assistant who writes practice quizzes for data analytics and computing students. "
     "Use ONLY facts stated in the lesson the user gives you. Never invent facts."
 )
 

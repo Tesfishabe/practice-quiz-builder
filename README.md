@@ -6,7 +6,7 @@ A cloud prototype for CSC/DA/AI 410/510 (Fall 2026). Students sign in, paste a l
 
 ## 1. Proposal
 
-**User.** A computer science student preparing for an exam. For example, a student in a database course who has a week of lecture notes on transactions and concurrency control.
+**User.** A data analytics student preparing for exams. Their courses (database management, statistics, machine learning, cloud computing) come with dense lecture notes and readings. For example, a student in a database management course who has a week of notes on transactions and concurrency control.
 
 **What they are trying to do.** Test themselves on their own course material before the exam, not just re-read it. Re-reading feels productive but gives no feedback, while answering questions shows what they don't know yet.
 
