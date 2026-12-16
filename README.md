@@ -2,6 +2,8 @@
 
 A cloud prototype for CSC/DA/AI 410/510 (Fall 2026). Students sign in, paste a lesson, and get a practice quiz. An open-weight model served by a private **vLLM** server on AWS writes the quiz. The students review it and save it for a later study session.
 
+**Video overview:** https://youtu.be/YQWsZz4XFKw
+
 ---
 
 ## 1. Proposal
